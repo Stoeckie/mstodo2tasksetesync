@@ -561,3 +561,31 @@ class ZipJobTest(unittest.TestCase):
         self.assertEqual(names, ["3D Print/Filament _ keuzes/x (2).jpg", "3D Print/Filament _ keuzes/x.jpg",
                                  "NOT-DOWNLOADED.txt"])
         self.assertEqual(job.result["errors"], 1)
+
+
+class AccessKeyFileTest(unittest.TestCase):
+    def test_made_once_then_kept(self):
+        import tempfile
+        from mstodo2etesync.web import load_access_key
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "sub", "web-key")
+            first = load_access_key(path)
+            self.assertGreaterEqual(len(first), 32)
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            self.assertEqual(load_access_key(path), first)
+
+    def test_refuses_open_file_and_short_key(self):
+        import tempfile
+        from mstodo2etesync.web import load_access_key
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "web-key")
+            with open(path, "w") as f:
+                f.write("x" * 40)
+            os.chmod(path, 0o644)
+            with self.assertRaises(SystemExit):
+                load_access_key(path)
+            os.chmod(path, 0o600)
+            with open(path, "w") as f:
+                f.write("short")
+            with self.assertRaises(SystemExit):
+                load_access_key(path)

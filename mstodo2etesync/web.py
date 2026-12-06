@@ -1547,9 +1547,28 @@ def is_loopback(host: str) -> bool:
         return False
 
 
+def load_access_key(path: str) -> str:
+    """The access key kept in path, so the page address survives a restart; made (mode 600) when missing."""
+    path = os.path.expanduser(path)
+    if os.path.exists(path):
+        if os.stat(path).st_mode & 0o077:
+            raise SystemExit(f"{path} must not be readable by others (chmod 600)")
+        with open(path, encoding="utf-8") as f:
+            key = f.read().strip()
+        if len(key) < 32:
+            raise SystemExit(f"{path}: the key must be at least 32 characters")
+        return key
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    key = secrets.token_urlsafe(32)
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+        f.write(key + "\n")
+    return key
+
+
 def serve(config_path: str, host: str = "127.0.0.1", port: int = 8765, allow_remote: bool = False,
           allowed_hosts=(), data_dir: str | None = None, graph_url: str | None = None,
-          login_url: str | None = None, public_url: str | None = None) -> int:
+          login_url: str | None = None, public_url: str | None = None,
+          access_key_file: str | None = None) -> int:
     if host != "localhost":
         try:
             ipaddress.ip_address(host)
@@ -1559,6 +1578,8 @@ def serve(config_path: str, host: str = "127.0.0.1", port: int = 8765, allow_rem
         raise SystemExit(f"refusing to listen on {host}: that is reachable from other machines. Use an SSH tunnel "
                          "(see README, 'Web interface'), or pass --allow-remote on a trusted network.")
     app = App(config_path, data_dir=data_dir, graph_url=graph_url, login_url=login_url)
+    if access_key_file:
+        app.access_key = load_access_key(access_key_file)
     try:
         server = make_server(app, "127.0.0.1" if host == "localhost" else host, port, allow_remote, allowed_hosts,
                              public_url)

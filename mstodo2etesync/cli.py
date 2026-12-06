@@ -110,6 +110,9 @@ def parser() -> argparse.ArgumentParser:
     w.add_argument("--allowed-host", action="append", default=[], metavar="NAME",
                    help="with --allow-remote: a host name the page may be opened with (IP addresses always work)")
     w.add_argument("--data-dir", help=f"state and backups (default {default_data_dir()})")
+    w.add_argument("--access-key-file", metavar="FILE",
+                   help="keep the access key in FILE (mode 600, made when missing), so the page address stays the "
+                        "same after a restart; default: a new key at every start")
     w.add_argument("--graph-url", default=None, help=argparse.SUPPRESS)  # tests: a fake Graph server
     w.add_argument("--login-url", default=None, help=argparse.SUPPRESS)
 
@@ -183,7 +186,8 @@ def main(argv=None) -> int:
         return web.serve(config_path, host=args.host, port=args.port, allow_remote=args.allow_remote,
                          allowed_hosts=args.allowed_host, public_url=args.public_url,
                          data_dir=os.path.expanduser(args.data_dir) if args.data_dir else None,
-                         graph_url=args.graph_url, login_url=args.login_url)
+                         graph_url=args.graph_url, login_url=args.login_url,
+                         access_key_file=args.access_key_file)
     data_dir = os.path.expanduser(args.data_dir or config.get("data_dir") or default_data_dir())
 
     if args.command == "restore":

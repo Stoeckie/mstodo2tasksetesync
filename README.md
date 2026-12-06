@@ -124,6 +124,9 @@ machine. The page exchanges the key for a session cookie and removes it from the
 key keeps working while the server runs (to open the page in another browser), so do not share it. Stop the server
 with Ctrl+C.
 
+Each start makes a new key. To keep the same address across restarts (for example when the server runs as a
+service), pass `--access-key-file FILE`: the key is made once, stored in FILE with mode 600, and reused.
+
 The page walks through seven steps: settings (written to `config.toml`, never a password), Microsoft sign-in (the
 device code is shown large, with a copy button and a button that copies it and opens the page Microsoft names for the code (microsoft.com/link for personal accounts); a saved sign-in is reused;
 Sign out deletes it), EteSync password (sent once, kept in the server's memory only, cleared by Lock, when the server
