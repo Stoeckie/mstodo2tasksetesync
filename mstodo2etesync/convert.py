@@ -145,8 +145,12 @@ def ical_date(name: str, value: dt.date | dt.datetime) -> str:
     return ical.prop(name, value.strftime("%Y%m%d"), [("VALUE", "DATE")])
 
 
-def rrule(recurrence: dict, due: dt.date | dt.datetime | None, local: dt.tzinfo) -> str | None:
-    """A To Do patternedRecurrence as an RRULE value; None for a pattern this tool does not know."""
+def rrule(recurrence: dict, anchor: dt.date | dt.datetime | None, local: dt.tzinfo) -> str | None:
+    """A To Do patternedRecurrence as an RRULE value; None for a pattern this tool does not know.
+
+    anchor is the value written as DTSTART (or DUE when there is no start): UNTIL takes its value type
+    (RFC 5545 3.3.10), so a timed anchor gets a UTC date-time and a date anchor a date.
+    """
     pattern = recurrence.get("pattern") or {}
     kind = pattern.get("type")
     days = [_DAYS[d.lower()] for d in pattern.get("daysOfWeek") or [] if d.lower() in _DAYS]
@@ -168,7 +172,7 @@ def rrule(recurrence: dict, due: dt.date | dt.datetime | None, local: dt.tzinfo)
     rng = recurrence.get("range") or {}
     if rng.get("type") == "endDate" and rng.get("endDate"):
         end = dt.date.fromisoformat(rng["endDate"][:10])
-        if isinstance(due, dt.datetime):
+        if isinstance(anchor, dt.datetime):
             last = dt.datetime.combine(end, dt.time(23, 59, 59), tzinfo=local)
             parts.append("UNTIL=" + utc(last))
         else:
@@ -295,7 +299,7 @@ def vtodo(task: TodoTask, uid: str, attach_lines: list[str], skipped: list[tuple
     else:
         lines.append(ical.prop("STATUS", "NEEDS-ACTION"))
     if d.get("recurrence"):
-        rule = rrule(d["recurrence"], due, local)
+        rule = rrule(d["recurrence"], start if start is not None else due, local)
         if rule:
             lines.append(ical.prop("RRULE", rule))
         else:

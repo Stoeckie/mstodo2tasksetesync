@@ -151,6 +151,16 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(until, "FREQ=DAILY;UNTIL=20270131T225959Z")
         self.assertIsNone(rrule({"pattern": {"type": "hourly"}}, due, AMS))
 
+    def test_until_follows_timed_start_without_due(self):
+        # Reported in tasks/tasks discussion 4916: a timed start, no due date, daily until 9 Dec.
+        t = todo(startDateTime={"dateTime": "2026-12-07T09:00:00.0000000", "timeZone": "UTC"},
+                 recurrence={"pattern": {"type": "daily", "interval": 1},
+                             "range": {"type": "endDate", "startDate": "2026-12-07", "endDate": "2026-12-09"}})
+        v = props(vtodo(t, "u", [], [], AMS, NOW).lines)
+        self.assertEqual(v.get("DTSTART").value, "20261207T090000Z")
+        self.assertIsNone(v.get("DUE"))
+        self.assertEqual(v.get("RRULE").value, "FREQ=DAILY;UNTIL=20261209T225959Z")
+
     def test_checklist(self):
         t = todo()
         lines = checklist_vtodo(t, {"id": "c1", "displayName": "Sub", "isChecked": True,
