@@ -72,6 +72,7 @@ etesync_user = "your-etesync-user"
 #                            # consent (401 with Tasks.Read). The tool still sends only GET requests to Graph.
 # timezone = "Europe/Amsterdam"   # default: the system's time zone
 # share_users = ["house"]   # web page, "Share lists": the user names in the recipient dropdown (default)
+# downloads_dir = "~/apks"   # web page, "Apps": offer the .apk files in this folder for download
 ```
 
 Passwords are never accepted on the command line or in the config file. The EteSync password is asked when needed
@@ -155,6 +156,23 @@ automation, or family members). It uses the EteSync login of step 3 and shows:
 
 Every share action is a POST with the same CSRF/Origin checks; changes wait while a dry run, apply or restore is
 running. The server log names who shared which list (its uid) with whom and the access level, never a secret.
+
+**Apps to install** (optional): `mstodo2etesync web --downloads-dir DIR` (or `downloads_dir = "DIR"` in
+`config.toml`) adds an *Apps* section at the top of the page, for example with the Tasks.org and EteSync Android
+apps, so a phone can install them without F-Droid. Every `*.apk` file directly in DIR is offered with its size, its
+SHA-256 checksum (tap it to see all of it and copy it) and a download button; EteSync comes first, then Tasks, then
+the rest. An optional `DIR/downloads.json` gives a title, a description and an order per file (title and
+description may be text or `{"en": ..., "nl": ...}`):
+
+```json
+{"etesync.apk": {"title": "EteSync", "description": "Sync app: log in with your EteSync account", "order": 1},
+ "tasks.apk":   {"title": "Tasks.org", "description": {"en": "The to-do app", "nl": "De takenapp"}, "order": 2}}
+```
+
+Downloads need the same session as the rest of the page and are sent with `Cache-Control: no-store`, so a new
+version with the same file name is fetched. Only plain `.apk` file names in DIR are served: no paths, no other
+files, no symlinks that point out of DIR. On the phone: download, open the file, and allow installing from this
+browser once. Without `--downloads-dir` the page has no Apps section.
 
 **Using it from another machine** (for example the tool runs on a server or VM): use an SSH tunnel, so that the page
 still only listens on 127.0.0.1 there:

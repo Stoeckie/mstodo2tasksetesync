@@ -182,6 +182,15 @@ const I18N = {
     "failed": "Failed: {error}",
     "part.migrate": "Migration",
     "part.migrate.sub": "Microsoft To Do to EteSync, in 7 steps",
+    "apps.title": "Apps",
+    "apps.help": "Download, open the file, allow installing from this browser once.",
+    "apps.order": "Install EteSync first, then Tasks.",
+    "apps.download": "Download",
+    "apps.size": "Size",
+    "apps.sha": "SHA-256",
+    "apps.full": "Tap the checksum to see all of it and copy it.",
+    "apps.copied": "Copied.",
+    "apps.none": "No apps in the downloads folder.",
     "part.share": "Share lists",
     "part.share.sub": "Give other EteSync users access to your task lists",
     "sh.intro": "Shares your EteSync task lists with other EteSync users on the same server, for example the house account or family members. They get an invitation and see the list after accepting it. Microsoft To Do is not involved.",
@@ -457,6 +466,15 @@ const I18N = {
     "failed": "Mislukt: {error}",
     "part.migrate": "Migratie",
     "part.migrate.sub": "Microsoft To Do naar EteSync, in 7 stappen",
+    "apps.title": "Apps installeren",
+    "apps.help": "Download, open het bestand, sta installeren vanuit deze browser één keer toe.",
+    "apps.order": "Installeer eerst EteSync, dan Tasks.",
+    "apps.download": "Downloaden",
+    "apps.size": "Grootte",
+    "apps.sha": "SHA-256",
+    "apps.full": "Tik op de controlesom om hem helemaal te zien en te kopiëren.",
+    "apps.copied": "Gekopieerd.",
+    "apps.none": "Geen apps in de downloadmap.",
     "part.share": "Lijsten delen",
     "part.share.sub": "Geef andere EteSync-gebruikers toegang tot je takenlijsten",
     "sh.intro": "Deelt je EteSync-takenlijsten met andere EteSync-gebruikers op dezelfde server, bijvoorbeeld het huisaccount of gezinsleden. Zij krijgen een uitnodiging en zien de lijst nadat ze die hebben geaccepteerd. Microsoft To Do speelt hier geen rol.",
@@ -744,6 +762,70 @@ function render() {
   renderApply();
   renderBackups();
   renderShare();
+  renderApps();
+}
+
+// ------------------------------------------------------------------ app downloads (--downloads-dir)
+
+let appsShown = null;
+
+function localText(v) {
+  if (!v) return "";
+  if (typeof v === "string") return v;
+  return v[lang] || v.en || v.nl || "";
+}
+
+// navigator.clipboard needs https or localhost; on plain http (phones on the LAN) use execCommand.
+function copyText(text) {
+  let ok = false;
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.className = "offscreen";
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  if (!ok && window.isSecureContext && navigator.clipboard) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    ok = true;
+  }
+  return ok;
+}
+
+function renderApps() {
+  const files = state.downloads;
+  $("apps").hidden = !files;
+  if (!files) return;
+  const key = lang + JSON.stringify(files);
+  if (key === appsShown) return;  // keep an opened checksum open between polls
+  appsShown = key;
+  const ul = $("applist");
+  ul.replaceChildren();
+  if (!files.length) { add(ul, el("li", { class: "note", text: t("apps.none") })); return; }
+  for (const f of files) {
+    const sha = el("button", { type: "button", class: "link mono sha", title: t("apps.full"), text: f.sha256.slice(0, 16) + "\u2026" });
+    const msg = el("span", { class: "msg", role: "status" });
+    sha.addEventListener("click", () => {
+      sha.textContent = f.sha256;
+      sha.classList.add("full");
+      const range = document.createRange();
+      range.selectNodeContents(sha);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      if (copyText(f.sha256)) { msg.textContent = t("apps.copied"); msg.className = "msg good"; }
+    });
+    const desc = localText(f.description);
+    add(ul, el("li", { class: "app" },
+      el("div", { class: "appinfo" },
+        el("strong", { text: localText(f.title) || f.name }),
+        desc ? el("p", { class: "small", text: desc }) : null,
+        el("p", { class: "small note" }, `${f.name} \u00b7 ${t("apps.size")} ${mib(f.size)} \u00b7 ${t("apps.sha")} `, sha, " ", msg)),
+      el("a", { class: "button primary", href: "api/downloads/" + encodeURIComponent(f.name), download: f.name,
+        text: t("apps.download") })));
+  }
 }
 
 function jobLabel(job) {

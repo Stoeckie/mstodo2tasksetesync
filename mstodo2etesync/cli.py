@@ -13,7 +13,7 @@ from . import __version__, files
 
 DEFAULT_SERVER = "https://api.etebase.com/partner/etesync/"
 CONFIG_KEYS = {"client_id", "tenant", "etesync_server", "etesync_user", "etesync_password_file", "data_dir",
-               "timezone", "attachment_access", "share_users"}
+               "timezone", "attachment_access", "share_users", "downloads_dir"}
 SHARE_USERS_DEFAULT = ["house"]
 ETESYNC_USERNAME = re.compile(r"[A-Za-z0-9@.+_-]{1,150}")
 
@@ -49,6 +49,8 @@ def load_config(path: str, explicit: bool) -> dict:
                               or not all(isinstance(u, str) and ETESYNC_USERNAME.fullmatch(u) for u in users)):
         raise SystemExit(f"{path}: share_users must be a list of EteSync user names, "
                          'for example share_users = ["house"]')
+    if "downloads_dir" in config and not isinstance(config["downloads_dir"], str):
+        raise SystemExit(f"{path}: downloads_dir must be a folder name in quotes")
     return config
 
 
@@ -113,6 +115,9 @@ def parser() -> argparse.ArgumentParser:
     w.add_argument("--access-key-file", metavar="FILE",
                    help="keep the access key in FILE (mode 600, made when missing), so the page address stays the "
                         "same after a restart; default: a new key at every start")
+    w.add_argument("--downloads-dir", metavar="DIR",
+                   help="offer every .apk file in DIR for download on the page (for example the Tasks.org and "
+                        "EteSync apps; optional DIR/downloads.json with title, description and order per file)")
     w.add_argument("--graph-url", default=None, help=argparse.SUPPRESS)  # tests: a fake Graph server
     w.add_argument("--login-url", default=None, help=argparse.SUPPRESS)
 
@@ -187,7 +192,8 @@ def main(argv=None) -> int:
                          allowed_hosts=args.allowed_host, public_url=args.public_url,
                          data_dir=os.path.expanduser(args.data_dir) if args.data_dir else None,
                          graph_url=args.graph_url, login_url=args.login_url,
-                         access_key_file=args.access_key_file)
+                         access_key_file=args.access_key_file,
+                         downloads_dir=args.downloads_dir or config.get("downloads_dir"))
     data_dir = os.path.expanduser(args.data_dir or config.get("data_dir") or default_data_dir())
 
     if args.command == "restore":

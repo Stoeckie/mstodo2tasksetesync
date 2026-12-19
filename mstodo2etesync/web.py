@@ -17,6 +17,7 @@ Security model (a local admin tool that holds credentials):
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import hmac
 import html
 import importlib.metadata
@@ -51,6 +52,9 @@ USERNAME = re.compile(r"[A-Za-z0-9@.+_-]{1,150}")
 OBJECT_UID = re.compile(r"[A-Za-z0-9_-]{1,100}")
 STATIC = {"app.js": "text/javascript; charset=utf-8", "style.css": "text/css; charset=utf-8",
           "icon.svg": "image/svg+xml"}
+APK_TYPE = "application/vnd.android.package-archive"
+APK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,150}\.apk")
+MAX_DOWNLOADS = 20
 DEVICE_LOGIN = "https://microsoft.com/devicelogin"
 _DEVICE_HOSTS = {"microsoft.com", "www.microsoft.com", "login.microsoftonline.com", "login.live.com", "aka.ms"}
 
@@ -168,8 +172,10 @@ def _tracked_migration(base):
 class App:
     def __init__(self, config_path: str, data_dir: str | None = None, graph_url: str | None = None,
                  login_url: str | None = None, store_factory=None, clock=time.time, idle_timeout=IDLE_TIMEOUT,
-                 log=None):
+                 log=None, downloads_dir: str | None = None):
         self.config_path = config_path
+        self.downloads_dir = os.path.realpath(os.path.expanduser(downloads_dir)) if downloads_dir else None
+        self._sha: dict[str, tuple] = {}  # real path -> (size, mtime_ns, sha256), so a file is hashed once
         self.token_file = os.path.join(os.path.dirname(config_path), "microsoft-token.json")
         self.data_dir_override = data_dir
         self.graph_url = graph_url
@@ -976,9 +982,86 @@ class App:
         self._log_share(f"rejected the invitation to list {r['collection']}")
         return {"ok": True}
 
+    # --------------------------------------------------------------- app downloads (--downloads-dir)
+
+    def download_file(self, name: str) -> str | None:
+        """The real path of the .apk file [name] directly in the downloads folder, or None (also for a symlink that
+        leads out of the folder, a folder, a path or a name that is not a plain .apk file name)."""
+        if not self.downloads_dir or not isinstance(name, str) or not APK_NAME.fullmatch(name):
+            return None
+        real = os.path.realpath(os.path.join(self.downloads_dir, name))
+        if os.path.dirname(real) != self.downloads_dir or not real.endswith(".apk") or not os.path.isfile(real):
+            return None
+        return real
+
+    def _sha256(self, real: str, st) -> str:
+        cached = self._sha.get(real)
+        if cached and cached[:2] == (st.st_size, st.st_mtime_ns):
+            return cached[2]
+        h = hashlib.sha256()
+        with open(real, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        self._sha[real] = (st.st_size, st.st_mtime_ns, h.hexdigest())
+        return h.hexdigest()
+
+    def _download_meta(self) -> dict:
+        """DIR/downloads.json: {"file.apk": {"title": ..., "description": ..., "order": 1}}; title and description
+        may be text or {"en": ..., "nl": ...}. A missing or broken file means: no extra information."""
+        try:
+            with open(os.path.join(self.downloads_dir, "downloads.json"), encoding="utf-8") as f:
+                meta = json.load(f)
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError) as e:
+            self.log(f"downloads.json ignored: {type(e).__name__}")
+            return {}
+        return meta if isinstance(meta, dict) else {}
+
+    @staticmethod
+    def _text(value, limit: int):
+        if isinstance(value, str):
+            return value[:limit]
+        if isinstance(value, dict):
+            return {k: v[:limit] for k, v in value.items() if k in ("en", "nl") and isinstance(v, str)} or None
+        return None
+
+    def downloads(self) -> list[dict] | None:
+        """The files offered on the page (None without --downloads-dir). Default order: EteSync, Tasks, the rest."""
+        if not self.downloads_dir:
+            return None
+        try:
+            names = sorted(os.listdir(self.downloads_dir))
+        except OSError:
+            return []
+        meta = self._download_meta()
+        out = []
+        for name in names:
+            real = self.download_file(name)
+            if real is None:
+                continue
+            try:
+                st = os.stat(real)
+                sha = self._sha256(real, st)
+            except OSError:
+                continue
+            m = meta.get(name) if isinstance(meta.get(name), dict) else {}
+            low = name.lower()
+            default = 0 if "etesync" in low else 1 if "tasks" in low else 2
+            order = m.get("order")
+            order = order if isinstance(order, (int, float)) and not isinstance(order, bool) else 1000 + default
+            out.append({"name": name, "title": self._text(m.get("title"), 100) or name,
+                        "description": self._text(m.get("description"), 500), "size": st.st_size, "sha256": sha,
+                        "_order": (order, low)})
+            if len(out) >= MAX_DOWNLOADS:
+                break
+        out.sort(key=lambda d: d.pop("_order"))
+        return out
+
     # --------------------------------------------------------------- state for the page
 
     def state(self, session: dict) -> dict:
+        downloads = self.downloads()  # (hashing a new file may take a moment: not under the lock)
         with self.lock:
             signin = dict(self.signin)
             if signin.get("state") == "idle":
@@ -1000,7 +1083,7 @@ class App:
                 "restore_dry": {k: v for k, v in self.restore_dry.items() if k != "key"} if self.restore_dry
                 else None,
                 "job": job, "busy": self.running(), "backups": self.backups(), "share_users": self.share_users(),
-                "last": {k: j.view(self.scrub) for k, j in self.last.items()},
+                "last": {k: j.view(self.scrub) for k, j in self.last.items()}, "downloads": downloads,
             }
 
     def report(self, job_id: str) -> tuple[str, str]:
@@ -1453,12 +1536,32 @@ class Handler(BaseHTTPRequestHandler):
             with open(file, "rb") as f:
                 data = f.read()
             return self._send(200, data, "application/zip", {"Content-Disposition": f'attachment; filename="{name}"'})
+        if path.startswith("/api/downloads/"):
+            return self._download(urllib.parse.unquote(path[len("/api/downloads/"):]))
         m = re.fullmatch(r"/api/jobs/([0-9a-f]{16})/report\.txt", path)
         if m:
             name, text = app.report(m.group(1))
             return self._send(200, text.encode(), "text/plain; charset=utf-8",
                               {"Content-Disposition": f'attachment; filename="{name}"'})
         raise WebError(404, "not_found", "not found")
+
+    def _download(self, name: str):
+        """Streams an .apk of the downloads folder (files of ~100 MB: never read whole into memory)."""
+        real = self.app.download_file(name)
+        if real is None:
+            raise WebError(404, "not_found", "no such file")
+        with open(real, "rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            self._headers(200, APK_TYPE, size, {"Content-Disposition": f'attachment; filename="{name}"'})
+            left = size
+            while left > 0:
+                chunk = f.read(min(256 * 1024, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
+            if left:
+                self.close_connection = True  # the file shrank while it was sent: the length is wrong
 
     def _post(self, path: str, body: dict, session: dict):
         app = self.app
@@ -1568,7 +1671,7 @@ def load_access_key(path: str) -> str:
 def serve(config_path: str, host: str = "127.0.0.1", port: int = 8765, allow_remote: bool = False,
           allowed_hosts=(), data_dir: str | None = None, graph_url: str | None = None,
           login_url: str | None = None, public_url: str | None = None,
-          access_key_file: str | None = None) -> int:
+          access_key_file: str | None = None, downloads_dir: str | None = None) -> int:
     if host != "localhost":
         try:
             ipaddress.ip_address(host)
@@ -1577,7 +1680,9 @@ def serve(config_path: str, host: str = "127.0.0.1", port: int = 8765, allow_rem
     if not is_loopback(host) and not allow_remote:
         raise SystemExit(f"refusing to listen on {host}: that is reachable from other machines. Use an SSH tunnel "
                          "(see README, 'Web interface'), or pass --allow-remote on a trusted network.")
-    app = App(config_path, data_dir=data_dir, graph_url=graph_url, login_url=login_url)
+    if downloads_dir and not os.path.isdir(os.path.expanduser(downloads_dir)):
+        raise SystemExit(f"--downloads-dir: {downloads_dir} is not a folder")
+    app = App(config_path, data_dir=data_dir, graph_url=graph_url, login_url=login_url, downloads_dir=downloads_dir)
     if access_key_file:
         app.access_key = load_access_key(access_key_file)
     try:

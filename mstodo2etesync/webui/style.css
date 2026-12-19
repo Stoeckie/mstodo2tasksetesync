@@ -219,3 +219,14 @@ button.btn-s { min-height: 2.75rem; padding: .35rem .8rem; }
   table.members th:nth-child(1) { width: 42%; }
   table.members th:nth-child(2) { width: 26%; }
 }
+
+/* app downloads (--downloads-dir) */
+.applist { list-style: none; margin: 0; padding: 0; }
+.applist li.app { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem;
+  padding: .6rem 0; border-top: 1px solid var(--line); }
+.applist li.app:first-child { border-top: none; }
+.applist .appinfo { flex: 1 1 16rem; min-width: 0; }
+.applist .appinfo p { margin: .2rem 0 0; }
+.applist .sha { padding: 0; font-size: .85em; }
+.applist .sha.full { overflow-wrap: anywhere; word-break: break-all; text-align: left; -webkit-user-select: all; user-select: all; }
+@media (max-width: 600px) { .applist li.app > .button { flex: 1 1 100%; justify-content: center; } }
