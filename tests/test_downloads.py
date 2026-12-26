@@ -134,6 +134,22 @@ class DownloadsTest(unittest.TestCase):
         self.assertEqual(headers["Cache-Control"], "no-store")
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
 
+    def test_windows_installer(self):
+        self.write("tasks-windows.exe", b"W" * 1500)
+        self.write("notes.txt", b"x")
+        self.write("script.bat", b"x")
+        self.enter()
+        names = [f["name"] for f in self.downloads()]
+        self.assertIn("tasks-windows.exe", names)
+        self.assertNotIn("notes.txt", names)
+        self.assertNotIn("script.bat", names)
+        status, headers, raw = self.request("/api/downloads/tasks-windows.exe")
+        self.assertEqual(status, 200)
+        self.assertEqual(raw, b"W" * 1500)
+        self.assertEqual(headers["Content-Type"], "application/vnd.microsoft.portable-executable")
+        self.assertEqual(headers["Content-Disposition"], 'attachment; filename="tasks-windows.exe"')
+        self.assertEqual(self.request("/api/downloads/script.bat")[0], 404)
+
     def test_no_session_is_refused(self):
         status, _, raw = self.request("/api/downloads/tasks-family.apk")
         self.assertEqual(status, 401)

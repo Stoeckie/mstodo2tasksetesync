@@ -53,7 +53,8 @@ OBJECT_UID = re.compile(r"[A-Za-z0-9_-]{1,100}")
 STATIC = {"app.js": "text/javascript; charset=utf-8", "style.css": "text/css; charset=utf-8",
           "icon.svg": "image/svg+xml"}
 APK_TYPE = "application/vnd.android.package-archive"
-APK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,150}\.apk")
+APK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,150}\.(?:apk|exe)")
+DOWNLOAD_TYPES = {".apk": APK_TYPE, ".exe": "application/vnd.microsoft.portable-executable"}
 MAX_DOWNLOADS = 20
 DEVICE_LOGIN = "https://microsoft.com/devicelogin"
 _DEVICE_HOSTS = {"microsoft.com", "www.microsoft.com", "login.microsoftonline.com", "login.live.com", "aka.ms"}
@@ -985,12 +986,12 @@ class App:
     # --------------------------------------------------------------- app downloads (--downloads-dir)
 
     def download_file(self, name: str) -> str | None:
-        """The real path of the .apk file [name] directly in the downloads folder, or None (also for a symlink that
-        leads out of the folder, a folder, a path or a name that is not a plain .apk file name)."""
+        """The real path of the .apk or .exe file [name] directly in the downloads folder, or None (also for a symlink that
+        leads out of the folder, a folder, a path or a name that is not a plain .apk or .exe file name)."""
         if not self.downloads_dir or not isinstance(name, str) or not APK_NAME.fullmatch(name):
             return None
         real = os.path.realpath(os.path.join(self.downloads_dir, name))
-        if os.path.dirname(real) != self.downloads_dir or not real.endswith(".apk") or not os.path.isfile(real):
+        if os.path.dirname(real) != self.downloads_dir or not real.endswith((".apk", ".exe")) or not os.path.isfile(real):
             return None
         return real
 
@@ -1546,13 +1547,13 @@ class Handler(BaseHTTPRequestHandler):
         raise WebError(404, "not_found", "not found")
 
     def _download(self, name: str):
-        """Streams an .apk of the downloads folder (files of ~100 MB: never read whole into memory)."""
+        """Streams an .apk or .exe of the downloads folder (files of ~100 MB: never read whole into memory)."""
         real = self.app.download_file(name)
         if real is None:
             raise WebError(404, "not_found", "no such file")
         with open(real, "rb") as f:
             size = os.fstat(f.fileno()).st_size
-            self._headers(200, APK_TYPE, size, {"Content-Disposition": f'attachment; filename="{name}"'})
+            self._headers(200, DOWNLOAD_TYPES[os.path.splitext(real)[1]], size, {"Content-Disposition": f'attachment; filename="{name}"'})
             left = size
             while left > 0:
                 chunk = f.read(min(256 * 1024, left))

@@ -116,7 +116,7 @@ def parser() -> argparse.ArgumentParser:
                    help="keep the access key in FILE (mode 600, made when missing), so the page address stays the "
                         "same after a restart; default: a new key at every start")
     w.add_argument("--downloads-dir", metavar="DIR",
-                   help="offer every .apk file in DIR for download on the page (for example the Tasks.org and "
+                   help="offer every .apk and .exe file in DIR for download on the page (for example the Tasks.org and "
                         "EteSync apps; optional DIR/downloads.json with title, description and order per file)")
     w.add_argument("--graph-url", default=None, help=argparse.SUPPRESS)  # tests: a fake Graph server
     w.add_argument("--login-url", default=None, help=argparse.SUPPRESS)
