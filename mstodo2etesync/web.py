@@ -1,4 +1,4 @@
-"""mstodo2etesync web: a small local web interface for the migration (Python standard library only).
+"""mstodo2tasksetesync web: a small local web interface for the migration (Python standard library only).
 
 The page drives the same code as the command line (Migration, restore) and keeps every rule of it: Microsoft is only
 read, a dry run comes first, a backup is written before the first write, and passwords are never written anywhere.
@@ -1093,7 +1093,7 @@ class App:
             raise WebError(404, "not_found", "no such report")
         v = job.view(self.scrub)
         stamp = dt.datetime.fromtimestamp(job.started, dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        lines = [f"mstodo2etesync {__version__}: {job.kind} at {stamp}", f"Settings: {json.dumps(v['params'])}", ""]
+        lines = [f"mstodo2tasksetesync {__version__}: {job.kind} at {stamp}", f"Settings: {json.dumps(v['params'])}", ""]
         summary = (v["result"] or {}).get("summary")
         if summary:
             for lst in summary["lists"]:
@@ -1111,7 +1111,7 @@ class App:
             lines.append("")
         lines.append("Full output:")
         lines += v["lines"]
-        return f"mstodo2etesync-{job.kind}-{stamp}.txt", "\n".join(lines) + "\n"
+        return f"mstodo2tasksetesync-{job.kind}-{stamp}.txt", "\n".join(lines) + "\n"
 
 
 def _totals(summary: dict) -> dict:
@@ -1198,7 +1198,7 @@ def write_config(path: str, values: dict) -> None:
         with open(path, encoding="utf-8") as f:
             lines = f.read().splitlines()
     except FileNotFoundError:
-        lines = ["# mstodo2etesync settings (no passwords here)"]
+        lines = ["# mstodo2tasksetesync settings (no passwords here)"]
     done = set()
     out = []
     for line in lines:
@@ -1239,7 +1239,7 @@ def readme_html() -> bytes:
             text = importlib.metadata.metadata("mstodo2etesync").get_payload() or ""
         except importlib.metadata.PackageNotFoundError:
             text = ""
-    return markdown_page(text or "README not found.", "mstodo2etesync README")
+    return markdown_page(text or "README not found.", "mstodo2tasksetesync README")
 
 
 def _slug(title: str) -> str:
@@ -1331,7 +1331,7 @@ def markdown_page(text: str, title: str) -> bytes:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "mstodo2etesync"
+    server_version = "mstodo2tasksetesync"
     sys_version = ""
     protocol_version = "HTTP/1.1"
     timeout = 60
@@ -1495,8 +1495,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._post(path, body, session)
         except WebError as e:
             if e.status in (401, 403, 421) and not self.path.startswith("/api/"):
-                page = (f"<!doctype html><meta charset=utf-8><title>mstodo2etesync</title>"
-                        f"<link rel=stylesheet href=/static/style.css><main class=plain><h1>mstodo2etesync</h1>"
+                page = (f"<!doctype html><meta charset=utf-8><title>mstodo2tasksetesync</title>"
+                        f"<link rel=stylesheet href=/static/style.css><main class=plain><h1>mstodo2tasksetesync</h1>"
                         f"<p>{html.escape(e.message)}</p></main>").encode()
                 return self._send(e.status, page, "text/html; charset=utf-8")
             return self._json(e.status, {"error": e.code, "message": e.message})
@@ -1700,7 +1700,7 @@ def serve(config_path: str, host: str = "127.0.0.1", port: int = 8765, allow_rem
               file=sys.stderr, flush=True)
     if graph_url:
         print(f"Using Microsoft Graph at {graph_url} (testing)", file=sys.stderr, flush=True)
-    print(f"mstodo2etesync {__version__} web interface. Open this address in your browser (it contains a secret key; "
+    print(f"mstodo2tasksetesync {__version__} web interface. Open this address in your browser (it contains a secret key; "
           f"do not share it):\n\n    http://{shown}:{port}/?key={app.access_key}\n" +
           (f"\n    or through the proxy: {public_url.rstrip('/')}/?key={app.access_key}\n" if public_url else "") +
           "\nStop with Ctrl+C.", flush=True)

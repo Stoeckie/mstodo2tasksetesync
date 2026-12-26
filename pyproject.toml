@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mstodo2etesync"
+name = "mstodo2tasksetesync"
 version = "0.1.0"
-description = "One-way migration of Microsoft To Do lists, tasks and attachments to EteSync (Tasks.org attachment format)"
+description = "One-way migration of Microsoft To Do lists, tasks and attachments to Tasks.org via EteSync (Tasks.org attachment format)"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Stoeckie"}]
@@ -20,7 +20,8 @@ classifiers = [
 ]
 
 [project.scripts]
-mstodo2etesync = "mstodo2etesync.cli:main"
+mstodo2tasksetesync = "mstodo2etesync.cli:main"
+mstodo2etesync = "mstodo2etesync.cli:main"  # old name, kept
 
 [tool.setuptools]
 packages = ["mstodo2etesync"]

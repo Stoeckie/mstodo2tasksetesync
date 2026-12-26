@@ -1,11 +1,11 @@
-// mstodo2etesync web interface. Plain JavaScript, no external resources (the server's CSP allows only its own files).
+// mstodo2tasksetesync web interface. Plain JavaScript, no external resources (the server's CSP allows only its own files).
 "use strict";
 
 const I18N = {
   en: {
     "lang": "Language",
     "nosession.title": "Open the address with the key",
-    "nosession.text": "This page needs the address that mstodo2etesync web printed when it started (it contains a secret key). Open that address once; the key is then exchanged for a cookie and removed from the address bar.",
+    "nosession.text": "This page needs the address that mstodo2tasksetesync web printed when it started (it contains a secret key). Open that address once; the key is then exchanged for a cookie and removed from the address bar.",
     "intro": "Copies your Microsoft To Do lists, tasks and attachments to EteSync. Microsoft To Do is only read, never changed. Nothing is written to EteSync before you run a dry run and then press Apply; a backup is made first.",
     "s1.title": "Settings",
     "s1.help": "You need a Microsoft Entra app registration of your own (free, about five minutes). Its Application (client) ID goes here.",
@@ -178,7 +178,7 @@ const I18N = {
     "err.bad_client_id": "The client id is a GUID like 00000000-0000-0000-0000-000000000000.",
     "err.bad_server": "The EteSync server must be an http(s) address.",
     "err.signin_pending": "Finish the Microsoft sign-in first.",
-    "err.network": "The server cannot be reached. Is mstodo2etesync web still running?",
+    "err.network": "The server cannot be reached. Is mstodo2tasksetesync web still running?",
     "failed": "Failed: {error}",
     "part.migrate": "Migration",
     "part.migrate.sub": "Microsoft To Do to EteSync, in 7 steps",
@@ -289,7 +289,7 @@ const I18N = {
   nl: {
     "lang": "Taal",
     "nosession.title": "Open het adres met de sleutel",
-    "nosession.text": "Deze pagina heeft het adres nodig dat mstodo2etesync web bij het starten liet zien (er zit een geheime sleutel in). Open dat adres één keer; de sleutel wordt dan omgewisseld voor een cookie en uit de adresbalk gehaald.",
+    "nosession.text": "Deze pagina heeft het adres nodig dat mstodo2tasksetesync web bij het starten liet zien (er zit een geheime sleutel in). Open dat adres één keer; de sleutel wordt dan omgewisseld voor een cookie en uit de adresbalk gehaald.",
     "intro": "Kopieert je Microsoft To Do-lijsten, -taken en -bijlagen naar EteSync. Microsoft To Do wordt alleen gelezen, nooit gewijzigd. Er wordt pas iets naar EteSync geschreven als je eerst een proefrun doet en daarna op Uitvoeren drukt; vooraf wordt een back-up gemaakt.",
     "s1.title": "Instellingen",
     "s1.help": "Je hebt een eigen app-registratie in Microsoft Entra nodig (gratis, ongeveer vijf minuten). De Application (client) ID daarvan vul je hier in.",
@@ -462,7 +462,7 @@ const I18N = {
     "err.bad_client_id": "De client-id is een GUID zoals 00000000-0000-0000-0000-000000000000.",
     "err.bad_server": "De EteSync-server moet een http(s)-adres zijn.",
     "err.signin_pending": "Rond eerst de aanmelding bij Microsoft af.",
-    "err.network": "De server is niet bereikbaar. Draait mstodo2etesync web nog?",
+    "err.network": "De server is niet bereikbaar. Draait mstodo2tasksetesync web nog?",
     "failed": "Mislukt: {error}",
     "part.migrate": "Migratie",
     "part.migrate.sub": "Microsoft To Do naar EteSync, in 7 stappen",
@@ -744,7 +744,7 @@ let scanShown = null;
 
 function render() {
   const s = state;
-  $("version").textContent = "mstodo2etesync " + s.version;
+  $("version").textContent = "mstodo2tasksetesync " + s.version;
   $("configpath").textContent = s.config_path;
   $("configerror").hidden = !s.config_error;
   $("configerror").textContent = s.config_error || "";

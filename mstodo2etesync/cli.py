@@ -1,4 +1,4 @@
-"""Command line: mstodo2etesync [--forget-token] {migrate,restore,web} ..."""
+"""Command line: mstodo2tasksetesync [--forget-token] {migrate,restore,web} ..."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ class _Parser(argparse.ArgumentParser):
 
 def parser() -> argparse.ArgumentParser:
     p = _Parser(
-        prog="mstodo2etesync", allow_abbrev=False,
+        prog="mstodo2tasksetesync", allow_abbrev=False,
         description="One-way migration of Microsoft To Do lists, tasks and attachments to EteSync. "
                     "Reads Microsoft To Do only. Dry run unless --apply is given.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")

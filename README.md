@@ -1,4 +1,7 @@
-# mstodo2etesync
+# mstodo2tasksetesync
+
+Formerly called mstodo2etesync. The old command name `mstodo2etesync` still works, and settings and data stay in
+`~/.config/mstodo2etesync/` and `~/.local/share/mstodo2etesync/`, so existing installs keep working.
 
 One-way migration of **Microsoft To Do** lists, tasks, checklist items and **attachments** to **EteSync**.
 
@@ -24,13 +27,13 @@ Tasks.org's own Microsoft To Do sync does not import attachments; this tool fill
 ## Install
 
 ```sh
-git clone <this repository> mstodo2etesync
+git clone <this repository> mstodo2tasksetesync
 python3 -m venv ~/.local/share/mstodo2etesync-venv
-~/.local/share/mstodo2etesync-venv/bin/pip install ./mstodo2etesync
-ln -s ~/.local/share/mstodo2etesync-venv/bin/mstodo2etesync ~/.local/bin/   # optional
+~/.local/share/mstodo2etesync-venv/bin/pip install ./mstodo2tasksetesync
+ln -s ~/.local/share/mstodo2etesync-venv/bin/mstodo2tasksetesync ~/.local/bin/   # optional
 ```
 
-(`pipx install ./mstodo2etesync` works too.)
+(`pipx install ./mstodo2tasksetesync` works too.)
 
 ## Register an app in Microsoft Entra (once)
 
@@ -40,7 +43,7 @@ in to Microsoft and approve read access to your tasks. For that Microsoft needs 
 1. Open <https://entra.microsoft.com> (or the Azure portal, *Microsoft Entra ID*) with any Microsoft account.
    A personal account works: it gets a free directory for app registrations.
 2. *Applications* > *App registrations* > *New registration*.
-   - Name: for example `mstodo2etesync`.
+   - Name: for example `mstodo2tasksetesync`.
    - Supported account types:
      - personal account (outlook.com, hotmail.com, live.com): *Accounts in any organizational directory and personal
        Microsoft accounts* (or *Personal Microsoft accounts only*);
@@ -79,7 +82,7 @@ Passwords are never accepted on the command line or in the config file. The EteS
 (not echoed), or read from a file given with `--etesync-password-file` / `etesync_password_file`, which must belong
 to you and have mode 600 (`chmod 600 file`). The Microsoft password is never seen by this tool: you sign in on
 Microsoft's page; the tool keeps only the refresh token, in `microsoft-token.json` next to the config file (mode 600).
-`mstodo2etesync --forget-token` deletes it.
+`mstodo2tasksetesync --forget-token` deletes it.
 
 ## Use
 
@@ -87,37 +90,37 @@ Microsoft's page; the tool keeps only the refresh token, in `microsoft-token.jso
    to upload and attachments that cannot be imported:
 
    ```sh
-   mstodo2etesync migrate
+   mstodo2tasksetesync migrate
    ```
 
    The first time it prints a code: open the page it names (<https://www.microsoft.com/link> for personal accounts, <https://microsoft.com/devicelogin> for work accounts), enter it, sign in, approve.
 2. **Trial run** into new lists with a prefix, and look at them in your EteSync client:
 
    ```sh
-   mstodo2etesync migrate --target-prefix "Test " --apply
+   mstodo2tasksetesync migrate --target-prefix "Test " --apply
    ```
 
    (Delete the trial lists in your client afterwards, or `restore` the backup this run printed.)
 3. **The real run**:
 
    ```sh
-   mstodo2etesync migrate --apply              # or, to replace everything (see Modes):
-   mstodo2etesync migrate --overwrite --apply
+   mstodo2tasksetesync migrate --apply              # or, to replace everything (see Modes):
+   mstodo2tasksetesync migrate --overwrite --apply
    ```
 
    It prints the backup file before the first write. Use `--lists "Work,Groceries"` to take only some lists and
    `-v` to see every task.
 4. **Re-run** whenever you like (for example while you still use To Do): new tasks are added, changed ones updated,
    nothing is duplicated. An interrupted run can simply be repeated.
-5. **Undo**: `mstodo2etesync restore <backup file>` (dry run) and `... --apply`.
+5. **Undo**: `mstodo2tasksetesync restore <backup file>` (dry run) and `... --apply`.
 
 ## Web interface
 
-The same steps without a terminal: `mstodo2etesync web` starts a small web page on your own machine (Python
+The same steps without a terminal: `mstodo2tasksetesync web` starts a small web page on your own machine (Python
 standard library only: no extra packages, nothing loaded from the internet).
 
 ```sh
-mstodo2etesync web                 # listens on 127.0.0.1:8765
+mstodo2tasksetesync web                 # listens on 127.0.0.1:8765
 ```
 
 It prints an address with a secret key, like `http://127.0.0.1:8765/?key=...`. Open it in a browser on the same
@@ -157,7 +160,7 @@ automation, or family members). It uses the EteSync login of step 3 and shows:
 Every share action is a POST with the same CSRF/Origin checks; changes wait while a dry run, apply or restore is
 running. The server log names who shared which list (its uid) with whom and the access level, never a secret.
 
-**Apps to install** (optional): `mstodo2etesync web --downloads-dir DIR` (or `downloads_dir = "DIR"` in
+**Apps to install** (optional): `mstodo2tasksetesync web --downloads-dir DIR` (or `downloads_dir = "DIR"` in
 `config.toml`) adds an *Apps* section at the top of the page, for example with the Tasks.org and EteSync Android
 apps, so a phone can install them without F-Droid. Every `*.apk` file directly in DIR is offered with its size, its
 SHA-256 checksum (tap it to see all of it and copy it) and a download button; EteSync comes first, then Tasks, then
@@ -178,11 +181,11 @@ browser once. Without `--downloads-dir` the page has no Apps section.
 still only listens on 127.0.0.1 there:
 
 ```sh
-ssh -L 8765:127.0.0.1:8765 you@the-vm     # then, on the VM: mstodo2etesync web
+ssh -L 8765:127.0.0.1:8765 you@the-vm     # then, on the VM: mstodo2tasksetesync web
 ```
 
 and open the printed address on your own machine. Only on a network you trust you can instead listen on a network
-address: `mstodo2etesync web --host 0.0.0.0 --allow-remote` (plain HTTP: the key, the cookie and your EteSync
+address: `mstodo2tasksetesync web --host 0.0.0.0 --allow-remote` (plain HTTP: the key, the cookie and your EteSync
 password then cross the network unencrypted; the server prints a warning). Open it by IP address, or add
 `--allowed-host NAME` for a host name: other host names are refused, which protects against DNS rebinding.
 
